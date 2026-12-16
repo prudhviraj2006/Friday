@@ -1,6 +1,7 @@
 package com.friday.assistant.ui.screens
 
 import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,11 +35,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.friday.assistant.R
 import com.friday.assistant.ui.components.FrostedGlassCard
 import com.friday.assistant.ui.theme.FridayBlack
 import com.friday.assistant.ui.theme.FridayBlue
@@ -93,11 +97,23 @@ fun OnboardingScreen(
         ) {
             Spacer(modifier = Modifier.height(6.dp))
 
-            Text(
-                text = "Welcome to Friday",
-                style = MaterialTheme.typography.headlineSmall,
-                color = FridayTextPrimary
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.friday_logo),
+                    contentDescription = "Friday Logo",
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                )
+                Text(
+                    text = "Welcome to Friday",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = FridayTextPrimary
+                )
+            }
             Text(
                 text = "Your personal voice assistant. Review why each permission is requested—you can grant only what you want.",
                 style = MaterialTheme.typography.bodyMedium,

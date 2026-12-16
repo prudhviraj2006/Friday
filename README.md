@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/friday_logo.png" alt="Friday Logo" width="120" />
+</p>
+
 # Friday — Native Android Voice Assistant
 
 A native Android voice assistant built in **Kotlin** and **Jetpack Compose (Material 3)** with a deep-black, electric-blue & violet UI.
