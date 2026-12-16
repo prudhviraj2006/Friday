@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Friday</string>
+    <string name="notification_channel_wake_name">Wake Word Listener</string>
+    <string name="notification_channel_wake_desc">Keeps Friday ready in the background when you say Hey Friday.</string>
+    <string name="action_stop_listening">Stop</string>
+    <string name="accessibility_service_description">Lets Friday tap, scroll, type, go back, and go home in other apps strictly when you give a direct command. Friday never bypasses your lock screen.</string>
+</resources>
