@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import com.friday.assistant.accessibility.FridayAccessibilityService
@@ -51,6 +52,8 @@ class FridayViewModel(application: Application) : AndroidViewModel(application) 
         val hasCall = hasPermission(Manifest.permission.CALL_PHONE)
         val hasSms = hasPermission(Manifest.permission.SEND_SMS)
         val hasAccessibility = FridayAccessibilityService.isServiceEnabled(appContext)
+        val powerManager = appContext.getSystemService(PowerManager::class.java)
+        val batteryIgnored = powerManager?.isIgnoringBatteryOptimizations(appContext.packageName) ?: false
 
         val hasAssetPpn = runCatching {
             appContext.assets.open(EncryptedKeyStore.ASSET_PPN_PATH).use { true }
@@ -64,6 +67,8 @@ class FridayViewModel(application: Application) : AndroidViewModel(application) 
             hasCallPermission = hasCall,
             hasSmsPermission = hasSms,
             isAccessibilityEnabled = hasAccessibility,
+            isBatteryOptimizationIgnored = batteryIgnored,
+            wakeEngineMode = keyStore.getWakeEngineMode(),
             hasPicovoiceKey = keyStore.getPicovoiceAccessKey().isNotBlank(),
             hasHeyFridayModel = hasCustomModel,
             useBuiltInFallback = keyStore.isUseBuiltInFallback(),
@@ -105,9 +110,10 @@ class FridayViewModel(application: Application) : AndroidViewModel(application) 
         val current = uiState.value
         val alreadyRunning = current.wakeStatus is WakeServiceStatus.Listening ||
             current.wakeStatus is WakeServiceStatus.Starting
-        if (!alreadyRunning && current.hasMicPermission && current.hasPicovoiceKey &&
+        val porcupineReady = current.hasPicovoiceKey &&
             (current.hasHeyFridayModel || current.useBuiltInFallback)
-        ) {
+        val engineReady = current.wakeEngineMode != EncryptedKeyStore.ENGINE_PORCUPINE || porcupineReady
+        if (!alreadyRunning && current.hasMicPermission && engineReady) {
             WakeWordServiceController.start(appContext)
         }
     }
@@ -115,6 +121,11 @@ class FridayViewModel(application: Application) : AndroidViewModel(application) 
     fun onMicButtonTapped(onMissingMicPermission: () -> Unit) {
         refreshPermissionsAndConfig()
         if (!uiState.value.hasMicPermission) {
+            FridayStateHolder.appendCard(
+                sender = com.friday.assistant.core.state.MessageSender.SYSTEM,
+                text = "Microphone permission is required before listening.",
+                badge = "Permission"
+            )
             onMissingMicPermission()
             return
         }
@@ -129,6 +140,7 @@ class FridayViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 coordinator.startVoiceTurn(
                     wakeLabel = null,
+                    initialDelayMs = if (wasWakeActive) 180L else 0L,
                     onCycleFinished = {
                         if (wasWakeActive) {
                             WakeWordServiceController.resumeAfterManualSpeech(appContext)
@@ -139,12 +151,23 @@ class FridayViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun onOrbTapped() {
+    fun onOrbTapped(onMissingMicPermission: () -> Unit) {
         when (uiState.value.orbState) {
             OrbState.SPEAKING -> coordinator.interruptSpeaking()
             OrbState.LISTENING -> coordinator.stopVoiceCapture()
-            else -> Unit
+            else -> onMicButtonTapped(onMissingMicPermission)
         }
+    }
+
+    fun setWakeEngineMode(mode: String) {
+        keyStore.setWakeEngineMode(mode)
+        refreshPermissionsAndConfig()
+        _settingsBanner.value = if (mode == EncryptedKeyStore.ENGINE_PORCUPINE) {
+            "Wake engine set to Picovoice Porcupine."
+        } else {
+            "Wake engine set to Built-in Offline \"Hey Friday\"."
+        }
+        WakeWordServiceController.restartIfActive(appContext)
     }
 
     fun submitTextCommand(text: String) {

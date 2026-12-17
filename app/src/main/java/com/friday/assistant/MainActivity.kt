@@ -231,7 +231,13 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             },
-                            onOrbClick = { viewModel.onOrbTapped() },
+                            onOrbClick = {
+                                viewModel.onOrbTapped(
+                                    onMissingMicPermission = {
+                                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                )
+                            },
                             onSubmitText = { viewModel.submitTextCommand(it) },
                             onConfirmPending = { viewModel.confirmPendingAction() },
                             onCancelPending = { viewModel.cancelPendingAction() },
@@ -271,6 +277,7 @@ class MainActivity : ComponentActivity() {
                             onClearPpnFile = viewModel::clearPpnFile,
                             onToggleBuiltInFallback = viewModel::setUseBuiltInFallback,
                             onSelectFallbackKeyword = viewModel::setBuiltInFallbackKeyword,
+                            onSelectWakeEngineMode = viewModel::setWakeEngineMode,
                             onSensitivityChanged = viewModel::setWakeSensitivity,
                             onSaveAiConfig = viewModel::saveAiConfig,
                             onOpenAccessibilitySettings = openAccessibilitySettings,

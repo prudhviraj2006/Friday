@@ -156,7 +156,11 @@ fun HomeScreen(
                     status = uiState.wakeStatus,
                     onClick = {
                         FridayHaptics.tick(context)
-                        onToggleWakeService()
+                        if (uiState.wakeStatus is WakeServiceStatus.NeedsSetup) {
+                            onOpenSettings()
+                        } else {
+                            onToggleWakeService()
+                        }
                     },
                     modifier = Modifier.weight(1f, fill = false)
                 )

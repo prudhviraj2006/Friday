@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.friday.assistant.ai.AiProvider
+import com.friday.assistant.core.security.EncryptedKeyStore
 import com.friday.assistant.core.state.FridayUiState
 import com.friday.assistant.core.state.WakeServiceStatus
 import com.friday.assistant.ui.components.FrostedGlassCard
@@ -73,6 +74,7 @@ fun SettingsScreen(
     onClearPpnFile: () -> Unit,
     onToggleBuiltInFallback: (Boolean) -> Unit,
     onSelectFallbackKeyword: (String) -> Unit,
+    onSelectWakeEngineMode: (String) -> Unit,
     onSensitivityChanged: (Float) -> Unit,
     onSaveAiConfig: (providerId: String, model: String, baseUrl: String, apiKey: String) -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
@@ -207,20 +209,53 @@ fun SettingsScreen(
                 }
             }
 
-            // Picovoice AccessKey & Custom "Hey Friday" .ppn Model
+            // Wake Word Engine Selector (Built-in Offline Sherpa vs Picovoice Porcupine)
             FrostedGlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Wake Word Engine (Picovoice Porcupine)",
+                        text = "Wake Word Engine",
                         style = MaterialTheme.typography.titleMedium
                     )
-                    Text(
-                        text = "Encrypted with Android Keystore. Get a free AccessKey and train \"Hey Friday\" (.ppn) on console.picovoice.ai.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FridayTextSecondary
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val isSherpa = uiState.wakeEngineMode != EncryptedKeyStore.ENGINE_PORCUPINE
+                        OutlinedButton(
+                            onClick = { onSelectWakeEngineMode(EncryptedKeyStore.ENGINE_SHERPA) },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (isSherpa) FridayBlue.copy(alpha = 0.28f) else Color.Transparent
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                        ) {
+                            Text("Offline \"Hey Friday\"", color = FridayTextPrimary)
+                        }
+                        OutlinedButton(
+                            onClick = { onSelectWakeEngineMode(EncryptedKeyStore.ENGINE_PORCUPINE) },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (!isSherpa) FridayBlue.copy(alpha = 0.28f) else Color.Transparent
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                        ) {
+                            Text("Porcupine (.ppn)", color = FridayTextPrimary)
+                        }
+                    }
 
-                    OutlinedTextField(
+                    if (uiState.wakeEngineMode != EncryptedKeyStore.ENGINE_PORCUPINE) {
+                        Text(
+                            text = "Uses bundled on-device Sherpa-ONNX keyword spotter for \"Hey Friday\". Works 100% offline with no API key required.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FridaySuccess
+                        )
+                    } else {
+                        Text(
+                            text = "Encrypted with Android Keystore. Get a free AccessKey and train \"Hey Friday\" (.ppn) on console.picovoice.ai.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FridayTextSecondary
+                        )
+
+                        OutlinedTextField(
                         value = picovoiceKey,
                         onValueChange = { picovoiceKey = it },
                         label = { Text("Picovoice AccessKey") },
@@ -313,14 +348,15 @@ fun SettingsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("JARVIS", "COMPUTER").forEach { kw ->
                                 val selected = uiState.builtInFallbackKeyword == kw
-                                OutlinedButton(
-                                    onClick = { onSelectFallbackKeyword(kw) },
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = if (selected) FridayBlue.copy(alpha = 0.25f) else Color.Transparent
-                                    ),
-                                    modifier = Modifier.height(42.dp)
-                                ) {
-                                    Text(kw.lowercase().replaceFirstChar { it.uppercase() }, color = FridayTextPrimary)
+                                    OutlinedButton(
+                                        onClick = { onSelectFallbackKeyword(kw) },
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = if (selected) FridayBlue.copy(alpha = 0.25f) else Color.Transparent
+                                        ),
+                                        modifier = Modifier.height(42.dp)
+                                    ) {
+                                        Text(kw.lowercase().replaceFirstChar { it.uppercase() }, color = FridayTextPrimary)
+                                    }
                                 }
                             }
                         }

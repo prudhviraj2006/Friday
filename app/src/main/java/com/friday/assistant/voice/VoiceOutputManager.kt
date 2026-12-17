@@ -23,6 +23,9 @@ class VoiceOutputManager(context: Context) : TextToSpeech.OnInitListener {
     @Volatile
     private var isReady = false
 
+    @Volatile
+    private var initFailed = false
+
     private var pendingText: String? = null
     private var pendingOnStart: (() -> Unit)? = null
     private var pendingOnDone: (() -> Unit)? = null
@@ -33,6 +36,7 @@ class VoiceOutputManager(context: Context) : TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) {
             isReady = false
+            initFailed = true
             pendingOnDone?.invoke()
             clearPending()
             return
@@ -87,7 +91,12 @@ class VoiceOutputManager(context: Context) : TextToSpeech.OnInitListener {
             return
         }
 
-        if (!isReady || tts == null) {
+        if (initFailed || tts == null) {
+            onDone()
+            return
+        }
+
+        if (!isReady) {
             pendingText = cleaned
             pendingOnStart = onStart
             pendingOnDone = onDone

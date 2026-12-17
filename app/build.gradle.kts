@@ -16,6 +16,10 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildTypes {
@@ -41,6 +45,10 @@ android {
         compose = true
     }
 
+    androidResources {
+        noCompress += listOf("onnx")
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -64,6 +72,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
 
     implementation(libs.picovoice.porcupine)
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

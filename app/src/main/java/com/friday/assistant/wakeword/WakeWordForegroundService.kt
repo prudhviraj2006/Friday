@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -22,11 +23,13 @@ import com.friday.assistant.core.AssistantCoordinator
 import com.friday.assistant.core.haptics.FridayHaptics
 import com.friday.assistant.core.security.EncryptedKeyStore
 import com.friday.assistant.core.state.FridayStateHolder
+import com.friday.assistant.core.state.MessageSender
 import com.friday.assistant.core.state.WakeServiceStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -102,10 +105,16 @@ class WakeWordForegroundService : Service() {
 
         val keyStore = EncryptedKeyStore(this)
         engine?.stop()
-        val wakeEngine = PorcupineWakeWordEngine(this, keyStore).also { engine = it }
+        val wakeEngine: WakeWordEngine = if (keyStore.getWakeEngineMode() == EncryptedKeyStore.ENGINE_PORCUPINE) {
+            PorcupineWakeWordEngine(this, keyStore)
+        } else {
+            SherpaWakeWordEngine(this, keyStore)
+        }
+        engine = wakeEngine
 
         when (val result = wakeEngine.start(::handleWakeDetected)) {
             is WakeStartResult.Started -> {
+                Log.i(TAG, "Wake word started: ${result.activeKeywordLabel}")
                 FridayStateHolder.updateWakeStatus(WakeServiceStatus.Listening(result.activeKeywordLabel))
                 updateNotification(
                     title = "Friday is listening",
@@ -113,13 +122,17 @@ class WakeWordForegroundService : Service() {
                 )
             }
             is WakeStartResult.NeedsSetup -> {
+                Log.w(TAG, "Wake word needs setup: ${result.reason}")
                 userRequestedActive = false
                 FridayStateHolder.updateWakeStatus(WakeServiceStatus.NeedsSetup(result.reason))
+                FridayStateHolder.appendCard(MessageSender.SYSTEM, result.reason, badge = "Wake Setup")
                 stopServiceCleanly(preserveStatus = true)
             }
             is WakeStartResult.Error -> {
+                Log.e(TAG, "Wake word error: ${result.message}")
                 userRequestedActive = false
                 FridayStateHolder.updateWakeStatus(WakeServiceStatus.Error(result.message))
+                FridayStateHolder.appendCard(MessageSender.SYSTEM, result.message, badge = "Wake Error")
                 stopServiceCleanly(preserveStatus = true)
             }
         }
@@ -127,8 +140,9 @@ class WakeWordForegroundService : Service() {
 
     private fun handleWakeDetected(keywordLabel: String) {
         serviceScope.launch {
-            // Release Porcupine's AudioRecord immediately so SpeechRecognizer can use the mic cleanly.
+            // Release AudioRecord cleanly and give AudioFlinger a moment before SpeechRecognizer opens mic.
             engine?.stop()
+            delay(180L)
             FridayHaptics.doubleTick(this@WakeWordForegroundService)
             FridayStateHolder.emitWakeDetected(keywordLabel)
 
@@ -220,6 +234,7 @@ class WakeWordForegroundService : Service() {
     }
 
     companion object {
+        private const val TAG = "WakeWordService"
         const val ACTION_START = "com.friday.assistant.action.START_WAKE"
         const val ACTION_STOP = "com.friday.assistant.action.STOP_WAKE"
         const val ACTION_RESTART = "com.friday.assistant.action.RESTART_WAKE"

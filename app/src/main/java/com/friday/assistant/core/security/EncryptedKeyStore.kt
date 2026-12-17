@@ -77,6 +77,13 @@ class EncryptedKeyStore(context: Context) {
 
     fun isUseBuiltInFallback(): Boolean = prefs.getBoolean(KEY_USE_BUILTIN_FALLBACK, false)
 
+    fun setWakeEngineMode(mode: String) {
+        prefs.edit().putString(KEY_WAKE_ENGINE_MODE, mode).apply()
+    }
+
+    fun getWakeEngineMode(): String =
+        prefs.getString(KEY_WAKE_ENGINE_MODE, ENGINE_SHERPA) ?: ENGINE_SHERPA
+
     /**
      * Copies a user-selected .ppn file into app-private internal storage so the foreground
      * service can read it reliably without persisted SAF URI permission edge cases.
@@ -178,11 +185,14 @@ class EncryptedKeyStore(context: Context) {
         private const val KEY_WAKE_SENSITIVITY = "wake_sensitivity"
         private const val KEY_BUILTIN_FALLBACK = "builtin_fallback"
         private const val KEY_USE_BUILTIN_FALLBACK = "use_builtin_fallback"
+        private const val KEY_WAKE_ENGINE_MODE = "wake_engine_mode"
 
         private const val WAKEWORD_DIR = "wakeword"
         const val CUSTOM_PPN_FILENAME = "hey_friday.ppn"
         const val ASSET_PPN_PATH = "hey_friday.ppn"
         const val DEFAULT_FALLBACK_KEYWORD = "JARVIS"
         const val DEFAULT_AI_PROVIDER = "GEMINI"
+        const val ENGINE_SHERPA = "SHERPA"
+        const val ENGINE_PORCUPINE = "PORCUPINE"
     }
 }

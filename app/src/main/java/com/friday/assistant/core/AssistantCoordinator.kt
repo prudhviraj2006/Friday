@@ -13,7 +13,9 @@ import com.friday.assistant.voice.SpeechRecognitionManager
 import com.friday.assistant.voice.VoiceOutputManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -32,12 +34,15 @@ class AssistantCoordinator private constructor(context: Context) {
     private val commandRouter = CommandRouter(appContext, deviceActions, keyStore)
 
     private var onListeningCycleFinished: (() -> Unit)? = null
+    private var ttsWatchdogJob: Job? = null
 
     fun startVoiceTurn(
         wakeLabel: String? = null,
+        initialDelayMs: Long = 0L,
         onCycleFinished: () -> Unit = {}
     ) {
         mainScope.launch {
+            ttsWatchdogJob?.cancel()
             onListeningCycleFinished = onCycleFinished
             voiceOutput.stop()
 
@@ -51,6 +56,10 @@ class AssistantCoordinator private constructor(context: Context) {
 
             FridayStateHolder.setOrbState(OrbState.LISTENING)
             FridayStateHolder.setPartialTranscript("")
+
+            if (initialDelayMs > 0L) {
+                delay(initialDelayMs)
+            }
 
             speechRecognizer.startListening(
                 onPartialResult = { partial ->
@@ -146,6 +155,16 @@ class AssistantCoordinator private constructor(context: Context) {
     }
 
     private fun speakReply(text: String) {
+        ttsWatchdogJob?.cancel()
+        ttsWatchdogJob = mainScope.launch {
+            delay(15_000L)
+            if (FridayStateHolder.state.value.orbState == OrbState.SPEAKING ||
+                FridayStateHolder.state.value.orbState == OrbState.THINKING
+            ) {
+                FridayStateHolder.setOrbState(OrbState.IDLE)
+                finishCycle()
+            }
+        }
         voiceOutput.speak(
             text = text,
             onStart = {
@@ -155,7 +174,10 @@ class AssistantCoordinator private constructor(context: Context) {
             },
             onDone = {
                 mainScope.launch {
-                    if (FridayStateHolder.state.value.orbState == OrbState.SPEAKING) {
+                    ttsWatchdogJob?.cancel()
+                    if (FridayStateHolder.state.value.orbState == OrbState.SPEAKING ||
+                        FridayStateHolder.state.value.orbState == OrbState.THINKING
+                    ) {
                         FridayStateHolder.setOrbState(OrbState.IDLE)
                     }
                     finishCycle()
